@@ -534,10 +534,10 @@ export default function Results() {
   //console.log("Printer Report", printerReport);
 
   const classSection = [
-    "preschool",
-    "preparatory class 1",
-    "preparatory class 2",
-    "preparatory class 3",
+    "preschool", "preschools",
+    "preparatory class 1", "prep 1",
+    "preparatory class 2", "prep 2",
+    "preparatory class 3", "prep 3",
   ].includes(selected?.class?.className.toLowerCase())
     ? "Nursery Section"
     : "Primary Section";

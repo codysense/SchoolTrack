@@ -12,7 +12,7 @@ router.use(authenticate);
 
 async function generateAdmissionNumber(classId) {
   const PS_CLASSES = [
-    "PRESCHOOL",
+    "PRESCHOOL", "PRESCHOOLS","PREP 1", "PREP 2", "PREP 3",
     "PREPARATORY CLASS 1",
     "PREPARATORY CLASS 2",
     "PREPARATORY CLASS 3",

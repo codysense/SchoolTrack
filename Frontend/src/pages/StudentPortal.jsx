@@ -692,10 +692,10 @@ Thank you.
     const absent = (attendance.schoolOpened || 0) - (attendance.present || 0);
 
     const classSection = [
-      "preschool",
-      "preparatory class 1",
-      "preparatory class 2",
-      "preparatory class 3",
+      "preschool" || "preschool",
+      "preparatory class 1" , "prep 1",
+      "preparatory class 2" , "prep 2",
+      "preparatory class 3" , "prep 3",
     ].includes(results.student.class.className.toLowerCase())
       ? "Nursery Section"
       : "Primary Section";
