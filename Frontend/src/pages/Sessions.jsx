@@ -22,8 +22,11 @@ export default function Sessions() {
   const [formErr, setFormErr] = useState("");
   const [settingTerm, setSettingTerm] = useState(null);
 
-  // Date edit state
-  const [dateEdit, setDateEdit] = useState(null); // { termId, startDate, endDate }
+  // Session name edit state
+  const [nameEdit, setNameEdit] = useState(null); // { id, name }
+
+  // Term edit state
+  const [dateEdit, setDateEdit] = useState(null); // { termId, name, startDate, endDate }
 
   const load = () => {
     setLoading(true);
@@ -52,6 +55,25 @@ export default function Sessions() {
     }
   };
 
+  const updateSessionName = async () => {
+    if (!nameEdit.name.trim())
+      return setFormErr("Session name is required e.g. 2025/2026");
+    setSaving(true);
+    try {
+      await api(`/sessions/${nameEdit.id}`, {
+        method: "PUT",
+        body: { name: nameEdit.name.trim() },
+      });
+      setNameEdit(null);
+      load();
+      refreshTerm();
+    } catch (e) {
+      setFormErr(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const setCurrentTerm = async (termId) => {
     setSettingTerm(termId);
     try {
@@ -66,10 +88,12 @@ export default function Sessions() {
   };
 
   const saveDates = async () => {
+    if (!dateEdit.name.trim()) return alert("Term name is required");
     try {
       await api(`/sessions/terms/${dateEdit.termId}`, {
         method: "PUT",
         body: {
+          name: dateEdit.name.trim(),
           startDate: dateEdit.startDate,
           endDate: dateEdit.endDate,
           schoolOpened: dateEdit.schoolOpened,
@@ -78,6 +102,7 @@ export default function Sessions() {
       });
       setDateEdit(null);
       load();
+      refreshTerm();
     } catch (e) {
       alert(e.message);
     }
@@ -190,13 +215,25 @@ export default function Sessions() {
                     <Badge label="Current Session" color="blue" />
                   )}
                 </div>
-                <ActionButton
-                  size="sm"
-                  variant="danger"
-                  onClick={() => deleteSession(session.id, session.name)}
-                >
-                  Delete Session
-                </ActionButton>
+                <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                  <ActionButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      setNameEdit({ id: session.id, name: session.name });
+                      setFormErr("");
+                    }}
+                  >
+                    Edit Name
+                  </ActionButton>
+                  <ActionButton
+                    size="sm"
+                    variant="danger"
+                    onClick={() => deleteSession(session.id, session.name)}
+                  >
+                    Delete Session
+                  </ActionButton>
+                </div>
               </div>
 
               {/* Terms grid */}
@@ -277,6 +314,42 @@ export default function Sessions() {
                         </>
                       ) : (
                         <div style={{ marginBottom: 10 }}>
+                          <div style={{ marginBottom: 6 }}>
+                            <label
+                              style={{
+                                fontSize: 11,
+                                color: "#6b7280",
+                                display: "block",
+                                marginBottom: 2,
+                              }}
+                            >
+                              Term name
+                            </label>
+                            <input
+                              value={dateEdit.name}
+                              onChange={(e) =>
+                                setDateEdit((p) => ({
+                                  ...p,
+                                  name: e.target.value,
+                                }))
+                              }
+                              style={{
+                                ...inputStyle,
+                                fontSize: 12,
+                                padding: "5px 8px",
+                              }}
+                            />
+                            <p
+                              style={{
+                                margin: "4px 0 0",
+                                fontSize: 11,
+                                color: "#9ca3af",
+                              }}
+                            >
+                              Report cards need "First Term", "Second Term" or
+                              "Third Term"
+                            </p>
+                          </div>
                           <div style={{ marginBottom: 6 }}>
                             <label
                               style={{
@@ -420,6 +493,7 @@ export default function Sessions() {
                             onClick={() =>
                               setDateEdit({
                                 termId: term.id,
+                                name: term.name,
                                 startDate: term.startDate?.split("T")[0] || "",
                                 endDate: term.endDate?.split("T")[0] || "",
                                 schoolOpened: term.schoolOpened || "",
@@ -428,7 +502,7 @@ export default function Sessions() {
                               })
                             }
                           >
-                            Edit Dates
+                            Edit Term
                           </ActionButton>
                         </div>
                       )}
@@ -439,6 +513,33 @@ export default function Sessions() {
             </div>
           ))}
         </div>
+      )}
+
+      {/* Edit session name modal */}
+      {nameEdit && (
+        <Modal title="Edit Session Name" onClose={() => setNameEdit(null)}>
+          <ErrorMessage message={formErr} />
+          <FormField label="Session Name" hint='Format: "2025/2026"'>
+            <input
+              value={nameEdit.name}
+              autoFocus
+              onChange={(e) =>
+                setNameEdit((p) => ({ ...p, name: e.target.value }))
+              }
+              placeholder="e.g. 2025/2026"
+              style={inputStyle}
+              onKeyDown={(e) => e.key === "Enter" && updateSessionName()}
+            />
+          </FormField>
+          <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+            <ActionButton variant="secondary" onClick={() => setNameEdit(null)}>
+              Cancel
+            </ActionButton>
+            <ActionButton disabled={saving} onClick={updateSessionName}>
+              {saving ? "Saving…" : "Save Changes"}
+            </ActionButton>
+          </div>
+        </Modal>
       )}
 
       {/* Create session modal */}

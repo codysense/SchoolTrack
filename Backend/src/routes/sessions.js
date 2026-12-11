@@ -89,6 +89,44 @@ router.post("/", adminOnly, async (req, res) => {
   }
 });
 
+// ── PUT rename a session ──────────────────────────────────────────────────────
+router.put("/:id", adminOnly, async (req, res) => {
+  const name = req.body.name?.trim();
+  if (!name)
+    return res
+      .status(400)
+      .json({ error: "Session name is required (e.g. 2024/2025)" });
+
+  try {
+    const existing = await prisma.session.findUnique({
+      where: { id: req.params.id },
+    });
+    if (!existing) return res.status(404).json({ error: "Session not found" });
+
+    const session = await prisma.session.update({
+      where: { id: req.params.id },
+      data: { name },
+      include: { terms: true },
+    });
+
+    await log({
+      req,
+      action: "UPDATE",
+      entity: "Session",
+      entityId: session.id,
+      detail: `Renamed session ${existing.name} to ${session.name}`,
+    });
+    res.json(session);
+  } catch (e) {
+    if (e.code === "P2002")
+      return res
+        .status(409)
+        .json({ error: "A session with that name already exists" });
+    console.error(e);
+    res.status(500).json({ error: "Failed to update session" });
+  }
+});
+
 // ── PUT set a term as the current active term ─────────────────────────────────
 // Only one term can be active at a time (across ALL sessions)
 router.put("/terms/:termId/set-current", adminOnly, async (req, res) => {
@@ -153,10 +191,34 @@ router.put("/terms/:termId/set-current", adminOnly, async (req, res) => {
   res.json({ success: true, term: { ...term, isCurrent: true } });
 });
 
-// ── PUT update term dates ─────────────────────────────────────────────────────
+// ── PUT update term name and dates ────────────────────────────────────────────
 router.put("/terms/:termId", adminOnly, async (req, res) => {
   try {
     const { startDate, endDate, schoolOpened, nextTermDateBegins } = req.body;
+
+    // name is optional; when sent it must be non-empty and unique in the session
+    const name = req.body.name?.trim();
+    if (req.body.name !== undefined && !name)
+      return res.status(400).json({ error: "Term name is required" });
+
+    if (name) {
+      const current = await prisma.term.findUnique({
+        where: { id: req.params.termId },
+      });
+      if (!current) return res.status(404).json({ error: "Term not found" });
+
+      const duplicate = await prisma.term.findFirst({
+        where: {
+          sessionId: current.sessionId,
+          name,
+          id: { not: current.id },
+        },
+      });
+      if (duplicate)
+        return res
+          .status(409)
+          .json({ error: "This session already has a term with that name" });
+    }
 
     const schoolOpenedDays =
       startDate && endDate && !schoolOpened
@@ -169,6 +231,8 @@ router.put("/terms/:termId", adminOnly, async (req, res) => {
       },
 
       data: {
+        name: name || undefined,
+
         startDate: startDate ? new Date(startDate) : null,
 
         endDate: endDate ? new Date(endDate) : null,
@@ -190,7 +254,7 @@ router.put("/terms/:termId", adminOnly, async (req, res) => {
     console.error(error);
 
     res.status(500).json({
-      error: "Failed to update term dates",
+      error: "Failed to update term",
     });
   }
 });
